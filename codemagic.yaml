@@ -15,8 +15,7 @@ workflows:
       - name: Rename APK
         script: |
           mkdir -p "$CM_BUILD_DIR/outputs"
-          cp "$CM_BUILD_DIR/app/build/outputs/apk/debug/app-debug.apk" 
-             "$CM_BUILD_DIR/outputs/lumos-nox-debug.apk"
+          cp "$CM_BUILD_DIR/app/build/outputs/apk/debug/app-debug.apk" "$CM_BUILD_DIR/outputs/lumos-nox-debug.apk"
 
     artifacts:
       - outputs/lumos-nox-debug.apk
