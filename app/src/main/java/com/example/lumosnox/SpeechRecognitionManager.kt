@@ -16,6 +16,12 @@ class SpeechRecognitionManager(
     private var isListening = false
     private val TAG = "SpeechRecognition"
 
+    companion object {
+        // Common misrecognitions of the spoken words
+        private val LUMOS_WORDS = listOf("lumos", "lumoș", "lumus", "lumoss", "lumoz")
+        private val NOX_WORDS = listOf("nox", "knox", "nocs", "nocks")
+    }
+
     init {
         speechRecognizer.setRecognitionListener(this)
     }
@@ -27,9 +33,9 @@ class SpeechRecognitionManager(
         val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, 
                 android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ro_RO")
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "en-US")
             putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 5)
         }
 
         try {
@@ -91,13 +97,13 @@ class SpeechRecognitionManager(
         results?.let {
             val matches = it.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
             if (!matches.isNullOrEmpty()) {
-                val command = matches[0].lowercase().trim()
-                Log.d(TAG, "Recognized: $command")
+                // Check all alternative transcripts, not only the top one
+                val candidates = matches.map { m -> m.lowercase().trim() }
+                Log.d(TAG, "Recognized: $candidates")
 
-                // Check for Lumos or Nox commands
                 when {
-                    command.contains("lumos") -> onCommandDetected("LUMOS")
-                    command.contains("nox") -> onCommandDetected("NOX")
+                    candidates.any { c -> LUMOS_WORDS.any { w -> c.contains(w) } } -> onCommandDetected("LUMOS")
+                    candidates.any { c -> NOX_WORDS.any { w -> c.contains(w) } } -> onCommandDetected("NOX")
                 }
             }
         }
