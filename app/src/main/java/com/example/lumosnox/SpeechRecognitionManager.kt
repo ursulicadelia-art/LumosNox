@@ -20,7 +20,11 @@ class SpeechRecognitionManager(
         // Common misrecognitions of the spoken words
         private val LUMOS_WORDS = listOf("lumos", "lumoș", "lumus", "lumoss", "lumoz")
         private val NOX_WORDS = listOf("nox", "knox", "nocs", "nocks")
+        private const val DUPLICATE_WINDOW_MS = 2000L
     }
+
+    private var lastCommand: String? = null
+    private var lastCommandTime = 0L
 
     init {
         speechRecognizer.setRecognitionListener(this)
@@ -94,19 +98,7 @@ class SpeechRecognitionManager(
     }
 
     override fun onResults(results: Bundle?) {
-        results?.let {
-            val matches = it.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-            if (!matches.isNullOrEmpty()) {
-                // Check all alternative transcripts, not only the top one
-                val candidates = matches.map { m -> m.lowercase().trim() }
-                Log.d(TAG, "Recognized: $candidates")
-
-                when {
-                    candidates.any { c -> LUMOS_WORDS.any { w -> c.contains(w) } } -> onCommandDetected("LUMOS")
-                    candidates.any { c -> NOX_WORDS.any { w -> c.contains(w) } } -> onCommandDetected("NOX")
-                }
-            }
-        }
+        results?.let { handleTranscripts(it) }
 
         // Restart listening to keep it continuous
         if (isListening) {
@@ -115,7 +107,30 @@ class SpeechRecognitionManager(
     }
 
     override fun onPartialResults(partialResults: Bundle?) {
-        // Partial results
+        // React as soon as a keyword appears, without waiting for the final result
+        partialResults?.let { handleTranscripts(it) }
+    }
+
+    private fun handleTranscripts(bundle: Bundle) {
+        val matches = bundle.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+        if (matches.isNullOrEmpty()) return
+
+        // Check all alternative transcripts, not only the top one
+        val candidates = matches.map { it.lowercase().trim() }
+        Log.d(TAG, "Recognized: $candidates")
+
+        val command = when {
+            candidates.any { c -> LUMOS_WORDS.any { c.contains(it) } } -> "LUMOS"
+            candidates.any { c -> NOX_WORDS.any { c.contains(it) } } -> "NOX"
+            else -> return
+        }
+
+        // Partial and final results often contain the same word; ignore repeats
+        val now = System.currentTimeMillis()
+        if (command == lastCommand && now - lastCommandTime < DUPLICATE_WINDOW_MS) return
+        lastCommand = command
+        lastCommandTime = now
+        onCommandDetected(command)
     }
 
     override fun onEvent(eventType: Int, params: Bundle?) {
