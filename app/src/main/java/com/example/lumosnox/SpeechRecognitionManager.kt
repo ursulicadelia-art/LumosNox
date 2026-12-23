@@ -3,6 +3,8 @@ package com.example.lumosnox
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.SpeechRecognizer
 import android.util.Log
@@ -21,10 +23,12 @@ class SpeechRecognitionManager(
         private val LUMOS_WORDS = listOf("lumos", "lumoș", "lumus", "lumoss", "lumoz")
         private val NOX_WORDS = listOf("nox", "knox", "nocs", "nocks", "knocks", "nochs", "noks", "nokes", "naks")
         private const val DUPLICATE_WINDOW_MS = 2000L
+        private const val ERROR_RESTART_DELAY_MS = 1000L
     }
 
     private var lastCommand: String? = null
     private var lastCommandTime = 0L
+    private val handler = Handler(Looper.getMainLooper())
 
     init {
         speechRecognizer.setRecognitionListener(this)
@@ -63,6 +67,7 @@ class SpeechRecognitionManager(
     }
 
     fun destroy() {
+        handler.removeCallbacksAndMessages(null)
         stopListening()
         speechRecognizer.destroy()
     }
@@ -94,9 +99,9 @@ class SpeechRecognitionManager(
 
     override fun onError(error: Int) {
         Log.e(TAG, "Speech recognition error: $error")
-        // Restart listening after error
+        // Back off before restarting so a repeating error can't spin the CPU and heat the phone
         if (isListening) {
-            restartListening()
+            handler.postDelayed({ if (isListening) restartListening() }, ERROR_RESTART_DELAY_MS)
         }
     }
 
