@@ -40,6 +40,9 @@ class SpeechRecognitionManager(
             putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "en-US")
             putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+            // Finish each phrase quickly after silence so the next command is heard sooner
+            putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 700L)
+            putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 400L)
         }
 
         try {
