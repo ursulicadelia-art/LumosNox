@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lumos/Nox</string>
+    <string name="app_description">Control flashlight with voice commands: Say "Lumos" to turn on, "Nox" to turn off</string>
+    <string name="start_listening">Start Listening</string>
+    <string name="stop_listening">Stop Listening</string>
+    <string name="status_stopped">Ready to start</string>
+    <string name="commands_info">Commands: "Lumos" (on) | "Nox" (off)\nWorks in background!</string>
+</resources>

@@ -1,0 +1,3 @@
+-keep class com.example.lumosnox.** { *; }
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

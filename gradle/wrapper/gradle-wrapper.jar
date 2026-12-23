@@ -1,0 +1,17 @@
+# PLACEHOLDER: gradle-wrapper.jar
+
+# This file needs to be downloaded from:
+# https://services.gradle.org/distributions/gradle-8.1-all.zip
+# 
+# Then extract and copy gradle-8.1/lib/gradle-wrapper.jar here
+#
+# File size should be ~50-60 MB (binary file)
+#
+# HOW TO:
+# 1. Download above ZIP (500 MB)
+# 2. Extract to any folder
+# 3. Copy gradle-8.1/lib/gradle-wrapper.jar to this location
+# 4. Rename to: gradle-wrapper.jar
+# 5. Run: .\gradlew.bat assembleRelease
+#
+# This will work because gradle wrapper will then have the JAR it needs!

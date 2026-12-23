@@ -1,0 +1,31 @@
+workflows:
+  android-release:
+    name: Android Debug Build
+    instance_type: mac_mini_m1
+    
+    environment:
+      vars:
+        PACKAGE_NAME: "com.example.lumosnox"
+
+    scripts:
+      - name: Build Android APK
+        script: |
+          gradle assembleDebug
+
+      - name: Rename APK
+        script: |
+          mkdir -p "$CM_BUILD_DIR/outputs"
+          cp "$CM_BUILD_DIR/app/build/outputs/apk/debug/app-debug.apk" 
+             "$CM_BUILD_DIR/outputs/lumos-nox-debug.apk"
+
+    artifacts:
+      - outputs/lumos-nox-debug.apk
+      - outputs/**/*.apk
+
+    publishing:
+      email:
+        recipients:
+          - ursulica.delia@gmail.com
+        notify:
+          success: true
+          failure: true

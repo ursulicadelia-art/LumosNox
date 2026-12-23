@@ -1,0 +1,144 @@
+================================================================================
+                    EXACT STEPS TO GET YOUR APK
+================================================================================
+
+PROBLEM: Your work network blocks downloads. Solution: Get dependencies folder.
+
+================================================================================
+STEP 1: GET DEPENDENCIES (Someone with internet does this)
+================================================================================
+
+That person runs ONCE:
+
+PowerShell:
+-----------
+$env:GRADLE_HOME = "C:\gradle-8.1"
+$env:Path += ";$env:GRADLE_HOME\bin"
+
+cd C:\temp
+gradle build
+
+This downloads ~1.5 GB to: C:\Users\username\.gradle\
+
+================================================================================
+STEP 2: ZIP & TRANSFER (.gradle folder)
+================================================================================
+
+That person ZIPs:
+  Folder: C:\Users\username\.gradle\
+  Into: gradle-deps.zip (~500 MB compressed)
+
+Transfer to you via:
+  - USB stick (fastest)
+  - Google Drive
+  - OneDrive
+  - SharePoint
+  - Email (if <25 MB chunks)
+
+================================================================================
+STEP 3: EXTRACT ON YOUR COMPUTER
+================================================================================
+
+You receive gradle-deps.zip
+
+PowerShell:
+-----------
+cd C:\Users\udi1clj\
+
+# Unzip
+Expand-Archive -Path C:\path\to\gradle-deps.zip -DestinationPath .
+
+# This creates: C:\Users\udi1clj\.gradle\
+
+Verify folder exists:
+  C:\Users\udi1clj\.gradle\caches\
+
+Should have subfolders like:
+  - modules-2\
+  - build-cache\
+  - etc
+
+================================================================================
+STEP 4: BUILD APK ON YOUR COMPUTER
+================================================================================
+
+PowerShell:
+-----------
+$env:GRADLE_HOME = "C:\Users\udi1clj\Gradle\gradle-8.1"
+$env:Path += ";$env:GRADLE_HOME\bin"
+
+cd "C:\Users\udi1clj\Desktop\and_apk"
+
+gradle assembleRelease
+
+Wait 2-5 minutes...
+
+Should end with:
+  BUILD SUCCESSFUL
+
+================================================================================
+STEP 5: GET YOUR APK!
+================================================================================
+
+Location:
+  C:\Users\udi1clj\Desktop\and_apk\app\build\outputs\apk\release\app-release.apk
+
+Size: 15-20 MB
+
+Transfer to phone via USB / Drive / Email
+
+Done! 🎉
+
+================================================================================
+IF BUILD STILL FAILS
+================================================================================
+
+Error: "Plugin was not found"
+  → .gradle folder not extracted properly
+  → Check: C:\Users\udi1clj\.gradle\caches\modules-2\ exists?
+  → If not, re-extract gradle-deps.zip
+
+Error: "Could not connect to repository"
+  → Network issue, but shouldn't happen with .gradle folder
+  → Make sure .gradle folder is in correct location
+
+================================================================================
+WHAT YOUR FRIEND NEEDS TO HAVE
+================================================================================
+
+Computer 1 (Your friend's PC):
+  ✅ Java installed
+  ✅ Gradle 8.1 installed
+  ✅ Internet access
+  ✅ 5 GB free disk space
+
+They just run: gradle build
+Wait 10 minutes while it downloads
+
+Then send you the .gradle folder
+
+================================================================================
+TIMELINE
+================================================================================
+
+Your friend (with internet):
+  - 10 minutes to download dependencies
+
+You (with this .gradle folder):
+  - 1 minute to extract
+  - 5 minutes to build APK
+  - 1 minute to transfer to phone
+
+TOTAL: ~20 minutes (if friend already has internet)
+
+================================================================================
+CONTACTS
+================================================================================
+
+If you need:
+  - Gradle 8.1: https://gradle.org/distributions/gradle-8.1-all.zip
+  - Docs: MANUAL_DOWNLOAD_GUIDE.md (in same folder as this file)
+
+================================================================================
+                           THAT'S IT! 🚀
+================================================================================
