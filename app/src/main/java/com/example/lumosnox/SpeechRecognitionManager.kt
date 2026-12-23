@@ -19,7 +19,7 @@ class SpeechRecognitionManager(
     companion object {
         // Common misrecognitions of the spoken words
         private val LUMOS_WORDS = listOf("lumos", "lumoș", "lumus", "lumoss", "lumoz")
-        private val NOX_WORDS = listOf("nox", "knox", "nocs", "nocks")
+        private val NOX_WORDS = listOf("nox", "knox", "nocs", "nocks", "knocks", "nochs", "noks", "nokes", "naks")
         private const val DUPLICATE_WINDOW_MS = 2000L
     }
 
@@ -115,8 +115,9 @@ class SpeechRecognitionManager(
         val matches = bundle.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
         if (matches.isNullOrEmpty()) return
 
-        // Check all alternative transcripts, not only the top one
-        val candidates = matches.map { it.lowercase().trim() }
+        // Check all alternative transcripts, not only the top one.
+        // Letters only, so "no x" also matches "nox".
+        val candidates = matches.map { m -> m.lowercase().filter { it.isLetter() } }
         Log.d(TAG, "Recognized: $candidates")
 
         val command = when {
