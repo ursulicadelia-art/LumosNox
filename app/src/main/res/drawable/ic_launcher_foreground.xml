@@ -1,6 +1,16 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
-  <circle cx="96" cy="96" r="90" fill="#FF6B6B"/>
-  <circle cx="96" cy="96" r="80" fill="#FFB6B6"/>
-  <text x="96" y="120" font-size="80" font-weight="bold" text-anchor="middle" fill="#FF6B6B" font-family="Arial">L</text>
-</svg>
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="192"
+    android:viewportHeight="192">
+    <path
+        android:fillColor="#FF6B6B"
+        android:pathData="M96,6a90,90 0,1 1,0 180a90,90 0,1 1,0 -180z" />
+    <path
+        android:fillColor="#FFB6B6"
+        android:pathData="M96,16a80,80 0,1 1,0 160a80,80 0,1 1,0 -160z" />
+    <path
+        android:fillColor="#FF6B6B"
+        android:pathData="M70,58h18v60h38v18H70z" />
+</vector>

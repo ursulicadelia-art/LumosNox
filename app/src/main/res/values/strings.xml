@@ -1,9 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Lumos/Nox</string>
-    <string name="app_description">Control flashlight with voice commands: Say "Lumos" to turn on, "Nox" to turn off</string>
+    <string name="app_description">Control flashlight with voice commands: Say \"Lumos\" to turn on, \"Nox\" to turn off</string>
     <string name="start_listening">Start Listening</string>
     <string name="stop_listening">Stop Listening</string>
     <string name="status_stopped">Ready to start</string>
-    <string name="commands_info">Commands: "Lumos" (on) | "Nox" (off)\nWorks in background!</string>
+    <string name="status_listening">Listening… say \"Lumos\" or \"Nox\"</string>
+    <string name="status_flashlight_on">Flashlight ON</string>
+    <string name="status_flashlight_off">Flashlight OFF</string>
+    <string name="status_flashlight_error">Cannot control the flashlight (no flash, or camera in use)</string>
+    <string name="status_heard">Heard: %1$s</string>
+    <string name="status_no_permission">Microphone permission is required. Allow it in Settings → Apps → Lumos/Nox → Permissions.</string>
+    <string name="status_no_recognizer">Speech recognition is not available. Install or enable the Google app.</string>
+    <string name="status_speech_error">Speech recognition stopped (error %1$d). Check the internet connection and the English language pack, then press Start.</string>
+    <string name="commands_info">Commands: \"Lumos\" (on) | \"Nox\" (off)\nWorks only while the app is open.</string>
 </resources>

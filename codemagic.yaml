@@ -10,7 +10,7 @@ workflows:
     scripts:
       - name: Build Android APK
         script: |
-          gradle assembleDebug
+          gradle testDebugUnitTest assembleDebug
 
       - name: Rename APK
         script: |
@@ -19,7 +19,6 @@ workflows:
 
     artifacts:
       - outputs/lumos-nox-debug.apk
-      - outputs/**/*.apk
 
     publishing:
       email:

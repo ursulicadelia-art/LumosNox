@@ -1,75 +1,47 @@
 package com.example.lumosnox
 
 import android.content.Context
+import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
-import android.os.Build
+import android.util.Log
 
-class FlashlightManager(private val context: Context) {
+class FlashlightManager(context: Context) {
 
-    private val cameraManager: CameraManager = 
-        context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-    
-    private var cameraId: String? = null
-    private var isFlashlightOn = false
+    private val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
 
-    init {
-        try {
-            cameraId = cameraManager.cameraIdList.firstOrNull {
-                cameraManager.getCameraCharacteristics(it)
-                    .get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-            }
+    private val cameraId: String? = try {
+        cameraManager.cameraIdList.firstOrNull {
+            cameraManager.getCameraCharacteristics(it)
+                .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "Cannot read cameras", e)
+        null
+    }
+
+    private var turnedOnByApp = false
+
+    /**
+     * Returns false if there is no flash or the camera is in use.
+     * The request is always sent, because the torch can also be toggled from quick settings.
+     */
+    fun setTorch(on: Boolean): Boolean {
+        val id = cameraId ?: return false
+        return try {
+            cameraManager.setTorchMode(id, on)
+            turnedOnByApp = on
+            true
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.w(TAG, "Cannot change torch mode", e)
+            false
         }
     }
-
-    fun turnOnFlashlight() {
-        if (isFlashlightOn) return
-        
-        try {
-            cameraId?.let {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    cameraManager.setTorchMode(it, true)
-                    isFlashlightOn = true
-                }
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
-    fun turnOffFlashlight() {
-        if (!isFlashlightOn) return
-        
-        try {
-            cameraId?.let {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    cameraManager.setTorchMode(it, false)
-                    isFlashlightOn = false
-                }
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
-    fun toggleFlashlight() {
-        if (isFlashlightOn) {
-            turnOffFlashlight()
-        } else {
-            turnOnFlashlight()
-        }
-    }
-
-    fun isFlashlightEnabled(): Boolean = isFlashlightOn
 
     fun release() {
-        try {
-            if (isFlashlightOn) {
-                turnOffFlashlight()
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+        if (turnedOnByApp) setTorch(false)
+    }
+
+    private companion object {
+        const val TAG = "Flashlight"
     }
 }

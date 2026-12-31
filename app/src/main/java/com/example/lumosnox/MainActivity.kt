@@ -1,14 +1,14 @@
 package com.example.lumosnox
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
+import android.speech.SpeechRecognizer
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
 class MainActivity : AppCompatActivity() {
@@ -16,23 +16,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var startButton: Button
     private lateinit var stopButton: Button
     private lateinit var statusTextView: TextView
+    private lateinit var flashlight: FlashlightManager
+    private lateinit var speech: SpeechRecognitionManager
 
-    private val PERMISSION_REQUEST_CODE = 100
-    private val requiredPermissions = arrayOf(
-        Manifest.permission.CAMERA,
-        Manifest.permission.RECORD_AUDIO,
-        Manifest.permission.INTERNET,
-        Manifest.permission.WAKE_LOCK
-    ).let {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            it + arrayOf(
-                Manifest.permission.FOREGROUND_SERVICE,
-                Manifest.permission.FOREGROUND_SERVICE_MICROPHONE
-            )
-        } else {
-            it
+    private var torchStatus: String? = null
+    private var heardText: String? = null
+
+    private val microphonePermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) startListening() else statusTextView.setText(R.string.status_no_permission)
         }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,71 +35,93 @@ class MainActivity : AppCompatActivity() {
         stopButton = findViewById(R.id.stop_button)
         statusTextView = findViewById(R.id.status_text)
 
-        startButton.setOnClickListener {
-            if (hasAllPermissions()) {
-                startService()
-            } else {
-                requestPermissions()
+        flashlight = FlashlightManager(this)
+        speech = SpeechRecognitionManager(
+            context = this,
+            onCommand = ::handleCommand,
+            onHeard = { text ->
+                heardText = text
+                showListeningStatus()
+            },
+            onFailure = { errorCode ->
+                stopListening(getString(R.string.status_speech_error, errorCode))
             }
-        }
+        )
 
-        stopButton.setOnClickListener {
-            stopService()
-        }
+        startButton.setOnClickListener { onStartClicked() }
+        stopButton.setOnClickListener { stopListening(getString(R.string.status_stopped)) }
 
-        updateUI()
+        setListeningUi(false)
     }
 
-    private fun hasAllPermissions(): Boolean {
-        return requiredPermissions.all {
-            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
-        }
+    // Commands work only while the app is on screen
+    override fun onStop() {
+        if (speech.isListening) stopListening(getString(R.string.status_stopped))
+        super.onStop()
     }
 
-    private fun requestPermissions() {
-        ActivityCompat.requestPermissions(this, requiredPermissions, PERMISSION_REQUEST_CODE)
+    override fun onDestroy() {
+        speech.stop()
+        flashlight.release()
+        super.onDestroy()
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-
-        if (requestCode == PERMISSION_REQUEST_CODE) {
-            if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
-                startService()
-            } else {
-                statusTextView.text = "Permissions denied!"
-            }
-        }
-    }
-
-    private fun startService() {
-        val intent = Intent(this, LumosNoxService::class.java)
-        
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(intent)
+    private fun onStartClicked() {
+        val permission = Manifest.permission.RECORD_AUDIO
+        if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) {
+            startListening()
         } else {
-            startService(intent)
+            microphonePermission.launch(permission)
+        }
+    }
+
+    private fun startListening() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            statusTextView.setText(R.string.status_no_recognizer)
+            return
         }
 
-        statusTextView.text = "Service running... Say 'Lumos' or 'Nox'"
-        startButton.isEnabled = false
-        stopButton.isEnabled = true
+        torchStatus = null
+        heardText = null
+        // A screen timeout would close the app's view and stop listening
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        setListeningUi(true)
+        showListeningStatus()
+        speech.start()
     }
 
-    private fun stopService() {
-        val intent = Intent(this, LumosNoxService::class.java)
-        stopService(intent)
-        statusTextView.text = "Service stopped"
-        startButton.isEnabled = true
-        stopButton.isEnabled = false
+    private fun stopListening(message: String) {
+        speech.stop()
+        flashlight.release()
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        setListeningUi(false)
+        statusTextView.text = message
     }
 
-    private fun updateUI() {
-        stopButton.isEnabled = false
+    private fun handleCommand(command: VoiceCommand) {
+        val on = command == VoiceCommand.LUMOS
+        torchStatus = getString(
+            when {
+                !flashlight.setTorch(on) -> R.string.status_flashlight_error
+                on -> R.string.status_flashlight_on
+                else -> R.string.status_flashlight_off
+            }
+        )
+        showListeningStatus()
+    }
+
+    private fun showListeningStatus() {
+        statusTextView.text = listOfNotNull(
+            getString(R.string.status_listening),
+            torchStatus,
+            heardText?.let { getString(R.string.status_heard, it) }
+        ).joinToString("\n")
+    }
+
+    private fun setListeningUi(listening: Boolean) {
+        startButton.isEnabled = !listening
+        stopButton.isEnabled = listening
+        startButton.alpha = if (listening) 0.4f else 1f
+        stopButton.alpha = if (listening) 1f else 0.4f
     }
 }

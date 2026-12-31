@@ -6,143 +6,130 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.util.Log
 
+/** Continuous listening on top of [SpeechRecognizer]. Must be used from the main thread. */
 class SpeechRecognitionManager(
     private val context: Context,
-    private val onCommandDetected: (command: String) -> Unit
+    private val onCommand: (VoiceCommand) -> Unit,
+    private val onHeard: (String) -> Unit,
+    private val onFailure: (errorCode: Int) -> Unit
 ) : RecognitionListener {
 
-    private val speechRecognizer: SpeechRecognizer = SpeechRecognizer.createSpeechRecognizer(context)
-    private var isListening = false
-    private val TAG = "SpeechRecognition"
+    var isListening = false
+        private set
 
-    companion object {
-        // Common misrecognitions of the spoken words
-        private val LUMOS_WORDS = listOf("lumos", "lumoș", "lumus", "lumoss", "lumoz")
-        private val NOX_WORDS = listOf("nox", "knox", "nocs", "nocks", "knocks", "nochs", "noks", "nokes", "naks")
-        private const val DUPLICATE_WINDOW_MS = 2000L
-        private const val ERROR_RESTART_DELAY_MS = 1000L
-    }
-
-    private var lastCommand: String? = null
-    private var lastCommandTime = 0L
+    private var recognizer: SpeechRecognizer? = null
+    private var consecutiveFailures = 0
     private val handler = Handler(Looper.getMainLooper())
 
-    init {
-        speechRecognizer.setRecognitionListener(this)
-    }
-
-    fun startListening() {
+    fun start() {
         if (isListening) return
-
         isListening = true
-        val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, 
-                android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "en-US")
-            putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            // Finish each phrase quickly after silence so the next command is heard sooner
-            putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 700L)
-            putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 400L)
-        }
-
-        try {
-            speechRecognizer.startListening(intent)
-        } catch (e: Exception) {
-            Log.e(TAG, "Error starting listening", e)
-            isListening = false
-        }
+        consecutiveFailures = 0
+        createRecognizer()
+        listen()
     }
 
-    fun stopListening() {
+    fun stop() {
         isListening = false
-        try {
-            speechRecognizer.stopListening()
-        } catch (e: Exception) {
-            Log.e(TAG, "Error stopping listening", e)
-        }
-    }
-
-    fun destroy() {
         handler.removeCallbacksAndMessages(null)
-        stopListening()
-        speechRecognizer.destroy()
+        releaseRecognizer()
     }
 
-    private fun restartListening() {
-        stopListening()
-        startListening()
-    }
-
-    override fun onReadyForSpeech(params: Bundle?) {
-        Log.d(TAG, "Ready for speech")
-    }
-
-    override fun onBeginningOfSpeech() {
-        Log.d(TAG, "Beginning of speech")
-    }
-
-    override fun onRmsChanged(rmsdB: Float) {
-        // Speech level changed
-    }
-
-    override fun onBufferReceived(buffer: ByteArray?) {
-        // Buffer received
-    }
-
-    override fun onEndOfSpeech() {
-        Log.d(TAG, "End of speech")
-    }
-
-    override fun onError(error: Int) {
-        Log.e(TAG, "Speech recognition error: $error")
-        // Back off before restarting so a repeating error can't spin the CPU and heat the phone
-        if (isListening) {
-            handler.postDelayed({ if (isListening) restartListening() }, ERROR_RESTART_DELAY_MS)
+    private fun createRecognizer() {
+        releaseRecognizer()
+        recognizer = SpeechRecognizer.createSpeechRecognizer(context).also {
+            it.setRecognitionListener(this)
         }
+    }
+
+    private fun releaseRecognizer() {
+        try {
+            // cancel(), unlike stopListening(), doesn't deliver a late result
+            recognizer?.cancel()
+            recognizer?.destroy()
+        } catch (e: Exception) {
+            Log.w(TAG, "Error releasing recognizer", e)
+        }
+        recognizer = null
+    }
+
+    private fun listen() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 700L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 400L)
+        }
+        recognizer?.startListening(intent)
+    }
+
+    private fun restart(delayMs: Long, recreate: Boolean = false) {
+        handler.removeCallbacksAndMessages(null)
+        handler.postDelayed({
+            if (recreate) createRecognizer()
+            listen()
+        }, delayMs)
     }
 
     override fun onResults(results: Bundle?) {
-        results?.let { handleTranscripts(it) }
-
-        // Restart listening to keep it continuous
-        if (isListening) {
-            restartListening()
-        }
+        if (!isListening) return
+        consecutiveFailures = 0
+        handleTranscripts(results)
+        restart(RESTART_DELAY_MS)
     }
 
     override fun onPartialResults(partialResults: Bundle?) {
         // React as soon as a keyword appears, without waiting for the final result
-        partialResults?.let { handleTranscripts(it) }
+        if (isListening) handleTranscripts(partialResults)
     }
 
-    private fun handleTranscripts(bundle: Bundle) {
-        val matches = bundle.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-        if (matches.isNullOrEmpty()) return
+    override fun onError(error: Int) {
+        if (!isListening) return
+        Log.d(TAG, "Speech recognition error: $error")
 
-        // Check all alternative transcripts, not only the top one.
-        // Letters only, so "no x" also matches "nox".
-        val candidates = matches.map { m -> m.lowercase().filter { it.isLetter() } }
-        Log.d(TAG, "Recognized: $candidates")
-
-        val command = when {
-            candidates.any { c -> LUMOS_WORDS.any { c.contains(it) } } -> "LUMOS"
-            candidates.any { c -> NOX_WORDS.any { c.contains(it) } } -> "NOX"
-            else -> return
+        when (error) {
+            // Normal whenever nobody is speaking
+            SpeechRecognizer.ERROR_NO_MATCH,
+            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
+                consecutiveFailures = 0
+                restart(RESTART_DELAY_MS)
+            }
+            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> onFailure(error)
+            // Retry with a growing delay, then give up instead of looping forever
+            else -> if (++consecutiveFailures >= MAX_FAILURES) {
+                onFailure(error)
+            } else {
+                restart(ERROR_DELAY_MS * consecutiveFailures, recreate = true)
+            }
         }
-
-        // Partial and final results often contain the same word; ignore repeats
-        val now = System.currentTimeMillis()
-        if (command == lastCommand && now - lastCommandTime < DUPLICATE_WINDOW_MS) return
-        lastCommand = command
-        lastCommandTime = now
-        onCommandDetected(command)
     }
 
-    override fun onEvent(eventType: Int, params: Bundle?) {
-        // Event
+    private fun handleTranscripts(bundle: Bundle?) {
+        val transcripts = bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+        val best = transcripts?.firstOrNull()
+        if (best.isNullOrBlank()) return
+
+        onHeard(best)
+        VoiceCommandParser.parse(transcripts)?.let(onCommand)
+    }
+
+    override fun onReadyForSpeech(params: Bundle?) = Unit
+    override fun onBeginningOfSpeech() = Unit
+    override fun onRmsChanged(rmsdB: Float) = Unit
+    override fun onBufferReceived(buffer: ByteArray?) = Unit
+    override fun onEndOfSpeech() = Unit
+    override fun onEvent(eventType: Int, params: Bundle?) = Unit
+
+    private companion object {
+        const val TAG = "SpeechRecognition"
+        const val RESTART_DELAY_MS = 100L
+        const val ERROR_DELAY_MS = 1000L
+        const val MAX_FAILURES = 5
     }
 }
